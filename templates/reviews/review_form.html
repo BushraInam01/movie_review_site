@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+
+{% block title %}Write a Review | Movie Review{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="card shadow-sm">
+                <div class="card-body p-4">
+                    <h2 class="fw-bold mb-2">
+                        {% if object %}
+                            Edit Your Review
+                        {% else %}
+                            Write a Movie Review
+                        {% endif %}
+                    </h2>
+
+                    <p class="text-secondary mb-4">
+                        Share your rating and thoughts about this movie.
+                    </p>
+
+                    <form method="post">
+                        {% csrf_token %}
+
+                        {% if form.non_field_errors %}
+                            <div class="alert alert-danger">
+                                {{ form.non_field_errors }}
+                            </div>
+                        {% endif %}
+
+                        <div class="mb-3">
+                            <label for="{{ form.rating.id_for_label }}"
+                                   class="form-label fw-semibold">
+                                Your Rating
+                            </label>
+                            {{ form.rating }}
+                            {% for error in form.rating.errors %}
+                                <div class="text-danger small">{{ error }}</div>
+                            {% endfor %}
+                        </div>
+
+                        <div class="mb-4">
+                            <label for="{{ form.content.id_for_label }}"
+                                   class="form-label fw-semibold">
+                                Your Review
+                            </label>
+                            {{ form.content }}
+                            {% for error in form.content.errors %}
+                                <div class="text-danger small">{{ error }}</div>
+                            {% endfor %}
+                            <div class="form-text">
+                                Minimum 10 and maximum 2000 characters.
+                            </div>
+                        </div>
+
+                        <div class="d-flex gap-2">
+                            <button type="submit" class="btn btn-primary">
+                                {% if object %}
+                                    Update Review
+                                {% else %}
+                                    Submit Review
+                                {% endif %}
+                            </button>
+
+                            {% if object %}
+                                <a href="{% url 'movies:movie-detail' object.movie.tmdb_id %}"
+                                   class="btn btn-outline-secondary">
+                                    Cancel
+                                </a>
+                            {% else %}
+                                <a href="{% url 'movies:movie-list' %}"
+                                   class="btn btn-outline-secondary">
+                                    Cancel
+                                </a>
+                            {% endif %}
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,181 @@
+{% extends "base.html" %}
+
+{% block title %}Discover Movies | Movie Review{% endblock %}
+
+{% block content %}
+
+<div class="mb-4">
+    <h1 class="fw-bold">Discover Movies</h1>
+    <p class="text-secondary">
+        Explore popular movies, find your favorites, and discover something new.
+    </p>
+</div>
+
+<form method="get" class="card card-body mb-4">
+    <div class="row g-3">
+        <div class="col-md-6">
+            <label for="search" class="form-label">Search movies</label>
+            <input
+                type="search"
+                id="search"
+                name="q"
+                class="form-control"
+                placeholder="Enter movie title..."
+                value="{{ search_query }}"
+            >
+        </div>
+
+        <div class="col-md-4">
+            <label for="genre" class="form-label">Filter by genre</label>
+            <select id="genre" name="genre" class="form-select">
+                <option value="">All Genres</option>
+
+                {% for genre in genres %}
+                    <option
+                        value="{{ genre.id }}"
+                        {% if selected_genre == genre.id|stringformat:"s" %}selected{% endif %}
+                    >
+                        {{ genre.name }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="col-md-2 d-flex align-items-end">
+            <button type="submit" class="btn btn-primary w-100">
+                Search
+            </button>
+        </div>
+    </div>
+</form>
+
+{% if movies %}
+    <div class="row g-4">
+        {% for movie in movies %}
+            <div class="col-6 col-md-4 col-lg-3">
+                <div class="card h-100 overflow-hidden">
+
+                    <a
+                        href="{% url 'movies:movie-detail' movie.tmdb_id %}"
+                        class="text-decoration-none"
+                    >
+                        {% if movie.poster_path %}
+                            <img
+                                src="https://image.tmdb.org/t/p/w500{{ movie.poster_path }}"
+                                class="card-img-top"
+                                alt="{{ movie.title }} poster"
+                                loading="lazy"
+                                style="height: 320px; object-fit: cover;"
+                            >
+                        {% else %}
+                            <div
+                                class="d-flex align-items-center justify-content-center bg-secondary-subtle"
+                                style="height: 320px;"
+                            >
+                                <span class="text-secondary">No Poster Available</span>
+                            </div>
+                        {% endif %}
+                    </a>
+
+                    <div class="card-body d-flex flex-column">
+                        <h5 class="card-title">
+                            <a
+                                href="{% url 'movies:movie-detail' movie.tmdb_id %}"
+                                class="text-decoration-none text-body"
+                            >
+                                {{ movie.title }}
+                            </a>
+                        </h5>
+
+                        <p class="text-secondary small mb-2">
+                            {% if movie.release_date %}
+                                {{ movie.release_date|date:"Y" }}
+                            {% else %}
+                                Release date unavailable
+                            {% endif %}
+                        </p>
+
+                        <div class="mb-3">
+                            {% for genre in movie.genres.all %}
+                                <span class="badge text-bg-secondary me-1 mb-1">
+                                    {{ genre.name }}
+                                </span>
+                            {% endfor %}
+                        </div>
+
+                        <div class="mt-auto">
+                            <p class="small mb-2">
+                                <strong>TMDB Rating:</strong>
+                                {{ movie.tmdb_vote_average|default:"N/A" }}/10
+                            </p>
+
+                            <a
+                                href="{% url 'movies:movie-detail' movie.tmdb_id %}"
+                                class="btn btn-outline-primary btn-sm w-100"
+                            >
+                                View Details
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+
+    {% if is_paginated %}
+        <nav aria-label="Movie pagination" class="mt-5">
+            <ul class="pagination justify-content-center flex-wrap">
+
+                {% if page_obj.has_previous %}
+                    <li class="page-item">
+                        <a
+                            class="page-link"
+                            href="?q={{ search_query|urlencode }}&genre={{ selected_genre|urlencode }}&page={{ page_obj.previous_page_number }}"
+                        >
+                            Previous
+                        </a>
+                    </li>
+                {% else %}
+                    <li class="page-item disabled">
+                        <span class="page-link">Previous</span>
+                    </li>
+                {% endif %}
+
+                <li class="page-item active">
+                    <span class="page-link">
+                        {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+                    </span>
+                </li>
+
+                {% if page_obj.has_next %}
+                    <li class="page-item">
+                        <a
+                            class="page-link"
+                            href="?q={{ search_query|urlencode }}&genre={{ selected_genre|urlencode }}&page={{ page_obj.next_page_number }}"
+                        >
+                            Next
+                        </a>
+                    </li>
+                {% else %}
+                    <li class="page-item disabled">
+                        <span class="page-link">Next</span>
+                    </li>
+                {% endif %}
+
+            </ul>
+        </nav>
+    {% endif %}
+
+{% else %}
+    <div class="text-center py-5">
+        <h4>No movies found</h4>
+        <p class="text-secondary">
+            Try another search term or genre.
+        </p>
+        <a href="{% url 'movies:movie-list' %}" class="btn btn-outline-primary">
+            Clear Filters
+        </a>
+    </div>
+{% endif %}
+
+{% endblock %}

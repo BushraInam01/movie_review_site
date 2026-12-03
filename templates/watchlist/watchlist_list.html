@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+
+{% block title %}My Watchlist | Movie Review{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
+        <div>
+            <h1 class="h2 mb-1">My Watchlist</h1>
+            <p class="text-muted mb-0">Movies you want to watch later.</p>
+        </div>
+
+        <a href="{% url 'watchlist:watched-history' %}"
+           class="btn btn-outline-primary">
+            Watched History
+        </a>
+    </div>
+
+    {% if watchlist_items %}
+        <div class="row g-4">
+            {% for item in watchlist_items %}
+                <div class="col-12 col-sm-6 col-lg-4 col-xl-3">
+                    <div class="card h-100 shadow-sm">
+                        {% if item.movie.poster_path %}
+                            <img
+                                src="https://image.tmdb.org/t/p/w500{{ item.movie.poster_path }}"
+                                class="card-img-top"
+                                alt="{{ item.movie.title }} poster"
+                                loading="lazy"
+                                style="height: 350px; object-fit: cover;"
+                            >
+                        {% else %}
+                            <div class="bg-body-secondary d-flex align-items-center justify-content-center"
+                                 style="height: 350px;">
+                                <span class="text-muted">No poster available</span>
+                            </div>
+                        {% endif %}
+
+                        <div class="card-body d-flex flex-column">
+                            <h2 class="h5">{{ item.movie.title }}</h2>
+
+                            {% if item.movie.release_date %}
+                                <p class="text-muted small">
+                                    {{ item.movie.release_date|date:"Y" }}
+                                </p>
+                            {% endif %}
+
+                            <a href="{% url 'movies:movie-detail' item.movie.tmdb_id %}"
+                               class="btn btn-outline-primary btn-sm mb-2">
+                                View Details
+                            </a>
+
+                            <form method="post"
+                                  action="{% url 'watchlist:mark-as-watched' item.pk %}"
+                                  class="mb-2">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-success btn-sm w-100">
+                                    Mark as Watched
+                                </button>
+                            </form>
+
+                            <form method="post"
+                                  action="{% url 'watchlist:remove-watchlist-item' item.pk %}">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-outline-danger btn-sm w-100">
+                                    Remove
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="text-center py-5">
+            <h2 class="h4">Your watchlist is empty</h2>
+            <p class="text-muted">Explore movies and add the ones you want to watch.</p>
+            <a href="{% url 'movies:movie-list' %}" class="btn btn-primary">
+                Explore Movies
+            </a>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

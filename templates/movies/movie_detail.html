@@ -1,0 +1,323 @@
+{% extends "base.html" %}
+
+{% block title %}{{ movie.title }} | Movie Review{% endblock %}
+
+{% block content %}
+
+<div class="mb-4">
+    <a href="{% url 'movies:movie-list' %}" class="text-decoration-none">
+        &larr; Back to Movies
+    </a>
+</div>
+
+<div class="card overflow-hidden mb-5">
+
+    {% if movie.backdrop_path %}
+        <img
+            src="https://image.tmdb.org/t/p/w1280{{ movie.backdrop_path }}"
+            alt="{{ movie.title }} backdrop"
+            class="w-100"
+            style="max-height: 360px; object-fit: cover;"
+        >
+    {% endif %}
+
+    <div class="card-body p-4">
+        <div class="row g-4">
+
+            <div class="col-md-4 col-lg-3">
+                {% if movie.poster_path %}
+                    <img
+                        src="https://image.tmdb.org/t/p/w500{{ movie.poster_path }}"
+                        alt="{{ movie.title }} poster"
+                        class="img-fluid rounded shadow"
+                    >
+                {% else %}
+                    <div class="bg-secondary-subtle rounded p-5 text-center">
+                        No Poster Available
+                    </div>
+                {% endif %}
+            </div>
+
+            <div class="col-md-8 col-lg-9">
+                <h1 class="fw-bold">{{ movie.title }}</h1>
+
+                {% if movie.original_title and movie.original_title != movie.title %}
+                    <p class="text-secondary">
+                        Original title: {{ movie.original_title }}
+                    </p>
+                {% endif %}
+
+                {% if movie.tagline %}
+                    <p class="fst-italic text-secondary">
+                        "{{ movie.tagline }}"
+                    </p>
+                {% endif %}
+
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                    {% for genre in movie.genres.all %}
+                        <span class="badge text-bg-secondary">
+                            {{ genre.name }}
+                        </span>
+                    {% endfor %}
+                </div>
+
+                <div class="row g-3 mb-4">
+                    <div class="col-sm-6">
+                        <strong>Release Date:</strong>
+                        {% if movie.release_date %}
+                            {{ movie.release_date|date:"F d, Y" }}
+                        {% else %}
+                            Not available
+                        {% endif %}
+                    </div>
+
+                    <div class="col-sm-6">
+                        <strong>Runtime:</strong>
+                        {% if movie.runtime %}
+                            {{ movie.runtime }} minutes
+                        {% else %}
+                            Not available
+                        {% endif %}
+                    </div>
+
+                    <div class="col-sm-6">
+                        <strong>TMDB Rating:</strong>
+                        {{ movie.tmdb_vote_average|default:"N/A" }}/10
+                    </div>
+
+                    <div class="col-sm-6">
+                        <strong>Vote Count:</strong>
+                        {{ movie.tmdb_vote_count }}
+                    </div>
+
+                    <div class="col-sm-6">
+                        <strong>Language:</strong>
+                        {{ movie.original_language|default:"Not available"|upper }}
+                    </div>
+
+                    <div class="col-sm-6">
+                        <strong>Popularity:</strong>
+                        {{ movie.popularity }}
+                    </div>
+                </div>
+
+                <h4>Overview</h4>
+
+                <p class="text-secondary">
+                    {{ movie.overview|default:"No overview available." }}
+                </p>
+
+                {% if movie.homepage %}
+                    <a
+                        href="{{ movie.homepage }}"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="btn btn-outline-primary btn-sm mt-2"
+                    >
+                        Official Website
+                    </a>
+                {% endif %}
+
+                <hr class="my-4">
+
+                <div class="mt-3">
+                    <h4 class="mb-3">My Movie List</h4>
+
+                    {% if user.is_authenticated %}
+
+                        {% if watchlist_item %}
+
+                            {% if watchlist_item.status == "watchlist" %}
+                                <div class="alert alert-info">
+                                    This movie is already in your watchlist.
+                                </div>
+
+                                <div class="d-flex flex-wrap gap-2">
+                                    <form method="post"
+                                          action="{% url 'watchlist:mark-as-watched' watchlist_item.pk %}">
+                                        {% csrf_token %}
+                                        <button type="submit" class="btn btn-success">
+                                            Mark as Watched
+                                        </button>
+                                    </form>
+
+                                    <form method="post"
+                                          action="{% url 'watchlist:remove-watchlist-item' watchlist_item.pk %}">
+                                        {% csrf_token %}
+                                        <button type="submit" class="btn btn-outline-danger">
+                                            Remove from Watchlist
+                                        </button>
+                                    </form>
+                                </div>
+
+                            {% else %}
+                                <div class="alert alert-success">
+                                    You have already watched this movie.
+                                    {% if watchlist_item.watched_at %}
+                                        <br>
+                                        <small>
+                                            Watched on:
+                                            {{ watchlist_item.watched_at|date:"M d, Y" }}
+                                        </small>
+                                    {% endif %}
+                                </div>
+
+                                <form method="post"
+                                      action="{% url 'watchlist:remove-watchlist-item' watchlist_item.pk %}">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-outline-danger">
+                                        Remove from History
+                                    </button>
+                                </form>
+                            {% endif %}
+
+                        {% else %}
+                            <form method="post"
+                                  action="{% url 'watchlist:add-to-watchlist' movie.pk %}">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-primary">
+                                    + Add to Watchlist
+                                </button>
+                            </form>
+                        {% endif %}
+
+                    {% else %}
+                        <p class="text-secondary">
+                            Please log in to save movies to your watchlist.
+                        </p>
+
+                        <a href="{% url 'accounts:login' %}" class="btn btn-primary">
+                            Login to Continue
+                        </a>
+                    {% endif %}
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<section class="mb-5">
+    <h2 class="fw-bold mb-3">Cast</h2>
+
+    {% if cast %}
+        <div class="row g-3">
+            {% for credit in cast %}
+                <div class="col-6 col-md-4 col-lg-3">
+                    <div class="card h-100">
+                        <div class="card-body">
+                            <h6 class="fw-bold">
+                                {{ credit.person.name }}
+                            </h6>
+
+                            <p class="small text-secondary mb-0">
+                                {% if credit.character_name %}
+                                    {{ credit.character_name }}
+                                {% else %}
+                                    Actor
+                                {% endif %}
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <p class="text-secondary">Cast information is not available.</p>
+    {% endif %}
+</section>
+
+<section class="mb-5">
+    <h2 class="fw-bold mb-3">Key Crew</h2>
+
+    {% if key_crew %}
+        <div class="row g-3">
+            {% for credit in key_crew %}
+                <div class="col-6 col-md-4 col-lg-3">
+                    <div class="card h-100">
+                        <div class="card-body">
+                            <h6 class="fw-bold">
+                                {{ credit.person.name }}
+                            </h6>
+
+                            <p class="small text-secondary mb-1">
+                                {{ credit.job }}
+                            </p>
+
+                            {% if credit.department %}
+                                <p class="small text-secondary mb-0">
+                                    {{ credit.department }}
+                                </p>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <p class="text-secondary">
+            No key crew information available.
+        </p>
+    {% endif %}
+</section>
+
+<section class="mb-5">
+    <h2 class="fw-bold mb-3">Additional Crew</h2>
+
+    {% if additional_crew %}
+        <div class="accordion" id="additionalCrewAccordion">
+            <div class="accordion-item">
+                <h3 class="accordion-header">
+                    <button
+                        class="accordion-button collapsed"
+                        type="button"
+                        data-bs-toggle="collapse"
+                        data-bs-target="#additionalCrewContent"
+                        aria-expanded="false"
+                        aria-controls="additionalCrewContent"
+                    >
+                        View All Additional Crew
+                    </button>
+                </h3>
+
+                <div
+                    id="additionalCrewContent"
+                    class="accordion-collapse collapse"
+                    data-bs-parent="#additionalCrewAccordion"
+                >
+                    <div class="accordion-body">
+                        <div class="row g-3">
+                            {% for credit in additional_crew %}
+                                <div class="col-6 col-md-4 col-lg-3">
+                                    <div class="card h-100">
+                                        <div class="card-body">
+                                            <h6 class="fw-bold">
+                                                {{ credit.person.name }}
+                                            </h6>
+
+                                            <p class="small text-secondary mb-1">
+                                                {{ credit.job|default:"Crew" }}
+                                            </p>
+
+                                            {% if credit.department %}
+                                                <p class="small text-secondary mb-0">
+                                                    {{ credit.department }}
+                                                </p>
+                                            {% endif %}
+                                        </div>
+                                    </div>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    {% else %}
+        <p class="text-secondary">
+            No additional crew information available.
+        </p>
+    {% endif %}
+</section>
+{% include "reviews/review_section.html" %}
+{% endblock %}

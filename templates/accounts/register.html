@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% load crispy_forms_tags %}
+
+{% block title %}Create Account | Movie Review{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-7 col-lg-5">
+        <div class="card shadow-sm">
+            <div class="card-body p-4">
+
+                <h2 class="text-center mb-2">Create Account</h2>
+
+                <p class="text-secondary text-center mb-4">
+                    Join Movie Review and Watchlist
+                </p>
+
+                <form method="post">
+                    {% csrf_token %}
+
+                    {{ form|crispy }}
+
+                    <button
+                        type="submit"
+                        class="btn btn-primary w-100 mt-3"
+                    >
+                        Create Account
+                    </button>
+                </form>
+
+                <p class="text-center mt-4 mb-0">
+                    Already have an account?
+                    <a href="{% url 'accounts:login' %}">
+                        Login
+                    </a>
+                </p>
+
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

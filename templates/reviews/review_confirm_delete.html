@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+
+{% block title %}Delete Review | Movie Review{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-md-7 col-lg-6">
+            <div class="card shadow-sm">
+                <div class="card-body p-4 text-center">
+                    <h2 class="fw-bold mb-3">Delete Your Review?</h2>
+
+                    <p class="text-secondary">
+                        Are you sure you want to delete your review for
+                        <strong>{{ object.movie.title }}</strong>?
+                    </p>
+
+                    <p class="text-danger small">
+                        This action cannot be undone.
+                    </p>
+
+                    <form method="post">
+                        {% csrf_token %}
+
+                        <div class="d-flex justify-content-center gap-2">
+                            <button type="submit" class="btn btn-danger">
+                                Yes, Delete
+                            </button>
+
+                            <a href="{% url 'movies:movie-detail' object.movie.tmdb_id %}"
+                               class="btn btn-outline-secondary">
+                                Cancel
+                            </a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

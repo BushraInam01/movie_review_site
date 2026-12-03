@@ -1,0 +1,320 @@
+# Movie Review & Watchlist Site
+
+A Django-based movie review and watchlist platform where users can explore movies, manage their watchlists, rate and review movies, and receive personalized movie recommendations.
+
+The project integrates The Movie Database (TMDB) API for movie data and uses collaborative filtering to generate recommendations based on user ratings. It also includes a scheduled weekly top-movies email digest powered by Celery and Redis.
+
+## Features
+
+### User Authentication
+- Custom email-based user authentication.
+- User registration, login, and logout.
+- Password reset functionality.
+- Secure password validation.
+
+### Movie Database
+- Browse movies and movie details.
+- Movie genres and cast information.
+- TMDB API integration.
+- Management commands to import movie data.
+
+### Watchlist & Watched History
+- Add movies to a personal watchlist.
+- Mark movies as watched.
+- View watched movie history.
+- Manage personal watchlist entries.
+
+### Ratings & Reviews
+- Submit star ratings for movies.
+- Write reviews.
+- Edit and delete personal reviews.
+- Display movie ratings and review information.
+
+### Movie Recommendations
+- Collaborative filtering implemented using Python.
+- Pearson correlation for calculating user similarity.
+- Weighted rating predictions based on similar users.
+- Popular-movie recommendations as a fallback when rating activity is insufficient.
+
+### Weekly Email Digest
+- Identify top-rated movies using Django ORM aggregations.
+- Calculate average ratings and review counts.
+- Send weekly movie digest emails to active users.
+- Schedule automatic execution every Monday at 9:00 AM.
+- Celery handles background tasks, with Redis as the message broker and result backend.
+
+## Technologies Used
+
+- Python
+- Django
+- SQLite
+- Django Templates
+- Bootstrap 5
+- django-crispy-forms
+- TMDB API
+- Celery
+- Redis
+- HTML and CSS
+- JavaScript
+- Git and GitHub
+
+## Project Structure
+
+```text
+movie_review_site/
+│
+├── accounts/
+│   ├── migrations/
+│   ├── admin.py
+│   ├── forms.py
+│   ├── managers.py
+│   ├── models.py
+│   ├── tests.py
+│   ├── urls.py
+│   └── views.py
+│
+├── config/
+│   ├── celery.py
+│   ├── settings.py
+│   ├── urls.py
+│   ├── asgi.py
+│   └── wsgi.py
+│
+├── core/
+├── digests/
+├── movies/
+│   ├── management/
+│   │   └── commands/
+│   └── services/
+│
+├── recommendations/
+├── reviews/
+├── watchlist/
+│
+├── static/
+│   ├── css/
+│   └── js/
+│
+├── templates/
+├── .env.example
+├── .gitignore
+├── manage.py
+└── requirements.txt
+```
+
+## Installation and Setup
+
+These instructions use Ubuntu or WSL.
+
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/BushraInam01/movie_review_site.git
+cd movie_review_site
+```
+
+### 2. Create and activate a virtual environment
+
+```bash
+python3 -m venv venv
+source venv/bin/activate
+```
+
+### 3. Install dependencies
+
+```bash
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+```
+
+### 4. Install and start Redis
+
+```bash
+sudo apt update
+sudo apt install redis-server
+sudo service redis-server start
+```
+
+Verify Redis:
+
+```bash
+redis-cli ping
+```
+
+Expected output:
+
+```text
+PONG
+```
+
+### 5. Configure environment variables
+
+Create a local `.env` file from the example:
+
+```bash
+cp .env.example .env
+```
+
+Open `.env` and configure the required values:
+
+```env
+DJANGO_SECRET_KEY=your-secure-secret-key
+DJANGO_DEBUG=True
+DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1
+
+TMDB_API_READ_ACCESS_TOKEN=your-tmdb-read-access-token
+
+CELERY_BROKER_URL=redis://127.0.0.1:6379/0
+CELERY_RESULT_BACKEND=redis://127.0.0.1:6379/1
+
+DJANGO_EMAIL_BACKEND=django.core.mail.backends.console.EmailBackend
+DEFAULT_FROM_EMAIL=noreply@moviereview.local
+```
+
+The `.env` file contains local secrets and must never be committed to Git.
+
+### 6. Configure TMDB API
+
+1. Create an account on [The Movie Database (TMDB)](https://www.themoviedb.org/).
+2. Generate an API Read Access Token from your TMDB account settings.
+3. Add the token to `.env`:
+
+```env
+TMDB_API_READ_ACCESS_TOKEN=your-tmdb-read-access-token
+```
+
+### 7. Apply database migrations
+
+```bash
+python manage.py migrate
+```
+
+### 8. Create an administrator account
+
+```bash
+python manage.py createsuperuser
+```
+
+### 9. Import movie data
+
+The project provides three Django management commands:
+
+```bash
+python manage.py import_tmdb_genres
+python manage.py import_tmdb_movies
+python manage.py import_tmdb_credits
+```
+
+Run them in the order shown above to import genres, movies, and movie credits from TMDB.
+
+### 10. Run the development server
+
+```bash
+python manage.py runserver
+```
+
+Open:
+
+http://127.0.0.1:8000/
+
+Django admin:
+
+http://127.0.0.1:8000/admin/
+
+## Celery and Weekly Email Digest
+
+The weekly digest uses Celery with Redis. Keep Redis, the Celery worker, and Celery Beat running for scheduled execution.
+
+### 1. Start Redis
+
+```bash
+sudo service redis-server start
+```
+
+### 2. Start the Celery worker
+
+Open a separate terminal, activate the virtual environment, navigate to the project directory, and run:
+
+```bash
+celery -A config worker --loglevel=info
+```
+
+### 3. Start Celery Beat
+
+Open another terminal and run:
+
+```bash
+celery -A config beat --loglevel=info
+```
+
+The configured schedule runs the weekly top-movies digest every Monday at 9:00 AM in the `Asia/Karachi` timezone.
+
+### Email Configuration
+
+For local development, the console email backend prints generated emails in the terminal.
+
+For actual email delivery, configure an SMTP provider in `.env`:
+
+```env
+DJANGO_EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
+
+EMAIL_HOST=your-smtp-host
+EMAIL_PORT=587
+EMAIL_USE_TLS=True
+EMAIL_USE_SSL=False
+EMAIL_HOST_USER=your-email-address
+EMAIL_HOST_PASSWORD=your-email-password
+
+DEFAULT_FROM_EMAIL=your-email-address
+```
+
+Use SMTP credentials from your email provider. Never commit real credentials to the repository.
+
+## Running Tests
+
+Run the complete test suite:
+
+```bash
+python manage.py test
+```
+
+Check Django configuration:
+
+```bash
+python manage.py check
+```
+
+Check for missing migrations:
+
+```bash
+python manage.py makemigrations --check --dry-run
+```
+
+## Security and Deployment Notes
+
+- Keep `DEBUG=False` in production.
+- Use a strong, private Django secret key.
+- Configure production `ALLOWED_HOSTS`.
+- Serve the application over HTTPS.
+- Use secure session and CSRF cookies.
+- Configure HSTS only when the production domain is permanently HTTPS-enabled.
+- Configure a production database and email service before deployment.
+- Keep API tokens and SMTP credentials outside version control.
+
+The default project configuration is intended for local development. Production deployment requires appropriate infrastructure and environment configuration.
+
+## Learning Objectives
+
+This project demonstrates practical use of:
+
+- Django custom user models and authentication.
+- Django ORM relationships, including many-to-many relationships.
+- Database aggregation using `Avg` and `Count`.
+- Django class-based views and forms.
+- External API integration.
+- Custom Django management commands.
+- Manual collaborative filtering and Pearson correlation.
+- Background processing using Celery.
+- Scheduled tasks using Celery Beat.
+- Redis as a message broker and result backend.
+- Automated testing and application security.

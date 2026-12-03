@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Your Weekly Top Movies</title>
+</head>
+<body style="font-family: Arial, sans-serif; color: #212529; line-height: 1.6;">
+
+    <h2>Hello {{ user.full_name }},</h2>
+
+    <p>Here are this week's top movies, ranked by user reviews.</p>
+
+    {% for movie in movies %}
+        <div style="padding: 14px; margin-bottom: 12px; border: 1px solid #ddd; border-radius: 8px;">
+
+            <h3>{{ forloop.counter }}. {{ movie.title }}</h3>
+
+            <p>
+                <strong>Average rating:</strong>
+                {{ movie.average_rating|floatformat:1 }}/5
+            </p>
+
+            <p>
+                <strong>Total reviews:</strong>
+                {{ movie.review_count }}
+            </p>
+
+            {% if movie.release_date %}
+                <p>
+                    <strong>Release year:</strong>
+                    {{ movie.release_date|date:"Y" }}
+                </p>
+            {% endif %}
+
+        </div>
+    {% endfor %}
+
+    <p>Visit our Movie Review site to explore these movies and share your reviews.</p>
+
+    <p>Regards,<br>Movie Review Team</p>
+
+</body>
+</html>
