@@ -311,16 +311,23 @@ DEFAULT_FROM_EMAIL=your-email-address
 
 Use SMTP credentials from your email provider. Never commit real credentials to the repository.
 
+
 ### Digest Preferences and Unsubscribe
 
 - Users can manage their weekly digest preference from the account's Digest Preferences page.
 - Only active users who have enabled the preference are included in digest delivery.
 - Digest emails contain a signed, time-limited unsubscribe link.
 - Unsubscribe requests require confirmation through the email link.
-- Delivery records track each user's digest status and attempts.
-- Failed deliveries can be retried when the scheduled task runs again.
+- Delivery records track each user's digest status and delivery attempts.
+- Failed deliveries are automatically retried using Celery retries, with increasing delays between attempts.
+- Each delivery allows a maximum of four attempts (one initial attempt and up to three retries).
+- Automatic retries retain the original digest period, preventing a failed delivery from being treated as a new week's digest.
+- Delivery claims use atomic database updates to prevent overlapping workers from claiming the same delivery simultaneously.
+- Deliveries stuck in processing for more than 15 minutes can be reclaimed.
+- Failed deliveries are abandoned after the seven-day retry window expires or when the maximum number of attempts is exhausted.
+- A delivery that reaches the maximum attempts while still processing is abandoned after its processing timeout is detected by the cleanup task.
 
-`SITE_URL` must contain the site's base URL so unsubscribe links point to the correct application address. Update it when configuring a deployed environment.
+`SITE_URL` must contain the site's base URL so unsubscribe links point to the correct application address. For local development, the default can be `http://127.0.0.1:8000`. Before deployment, set `SITE_URL` to the actual production domain, including `https://`. Never use localhost as the production site URL.
 
 ## Running Tests
 

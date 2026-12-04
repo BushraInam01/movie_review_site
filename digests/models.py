@@ -7,8 +7,10 @@ class DigestDelivery(models.Model):
 
     class Status(models.TextChoices):
         PENDING = "pending", "Pending"
+        PROCESSING = "processing", "Processing"
         SENT = "sent", "Sent"
         FAILED = "failed", "Failed"
+        ABANDONED = "abandoned", "Abandoned"
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -26,6 +28,11 @@ class DigestDelivery(models.Model):
 
     attempt_count = models.PositiveIntegerField(
         default=0,
+    )
+
+    processing_started_at = models.DateTimeField(
+        null=True,
+        blank=True,
     )
 
     sent_at = models.DateTimeField(
