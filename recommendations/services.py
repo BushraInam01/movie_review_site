@@ -14,8 +14,14 @@ def calculate_pearson_similarity(user_a_ratings, user_b_ratings):
     if len(common_movies) < MIN_COMMON_MOVIES:
         return 0.0
 
-    ratings_a = [user_a_ratings[movie_id] for movie_id in common_movies]
-    ratings_b = [user_b_ratings[movie_id] for movie_id in common_movies]
+    ratings_a = [
+        user_a_ratings[movie_id]
+        for movie_id in common_movies
+    ]
+    ratings_b = [
+        user_b_ratings[movie_id]
+        for movie_id in common_movies
+    ]
 
     mean_a = sum(ratings_a) / len(ratings_a)
     mean_b = sum(ratings_b) / len(ratings_b)
@@ -30,6 +36,7 @@ def calculate_pearson_similarity(user_a_ratings, user_b_ratings):
         (user_a_ratings[movie_id] - mean_a) ** 2
         for movie_id in common_movies
     )
+
     denominator_b = sum(
         (user_b_ratings[movie_id] - mean_b) ** 2
         for movie_id in common_movies
@@ -44,23 +51,32 @@ def calculate_pearson_similarity(user_a_ratings, user_b_ratings):
 
 
 def get_recommendations_for_user(user, limit=12):
-    all_reviews = Review.objects.values_list(
-        "user_id",
+    """
+    Generate personalized recommendations using collaborative filtering.
+
+    Only reviews relevant to the current user's ratings and positively
+    similar users are retrieved instead of loading the complete review
+    table for every recommendation request.
+    """
+
+    current_user_reviews = Review.objects.filter(
+        user=user,
+    ).values_list(
         "movie_id",
         "rating",
     )
 
-    ratings_by_user = {}
-
-    for user_id, movie_id, rating in all_reviews:
-        ratings_by_user.setdefault(user_id, {})[movie_id] = rating
-
-    current_user_ratings = ratings_by_user.get(user.id, {})
+    current_user_ratings = {
+        movie_id: rating
+        for movie_id, rating in current_user_reviews
+    }
 
     excluded_movie_ids = set(current_user_ratings)
 
     excluded_movie_ids.update(
-        WatchlistItem.objects.filter(user=user).values_list(
+        WatchlistItem.objects.filter(
+            user=user,
+        ).values_list(
             "movie_id",
             flat=True,
         )
@@ -69,12 +85,28 @@ def get_recommendations_for_user(user, limit=12):
     if not current_user_ratings:
         return _get_popular_movies(excluded_movie_ids, limit)
 
+    # First find users who reviewed movies also reviewed by this user.
+    shared_reviews = Review.objects.filter(
+        movie_id__in=current_user_ratings.keys(),
+    ).exclude(
+        user=user,
+    ).values_list(
+        "user_id",
+        "movie_id",
+        "rating",
+    )
+
+    shared_ratings_by_user = {}
+
+    for user_id, movie_id, rating in shared_reviews:
+        shared_ratings_by_user.setdefault(
+            user_id,
+            {},
+        )[movie_id] = rating
+
     similarity_scores = {}
 
-    for other_user_id, other_ratings in ratings_by_user.items():
-        if other_user_id == user.id:
-            continue
-
+    for other_user_id, other_ratings in shared_ratings_by_user.items():
         similarity = calculate_pearson_similarity(
             current_user_ratings,
             other_ratings,
@@ -86,25 +118,32 @@ def get_recommendations_for_user(user, limit=12):
     if not similarity_scores:
         return _get_popular_movies(excluded_movie_ids, limit)
 
+    # Fetch candidate ratings only from positively similar users.
+    candidate_reviews = Review.objects.filter(
+        user_id__in=similarity_scores.keys(),
+    ).exclude(
+        movie_id__in=excluded_movie_ids,
+    ).values_list(
+        "user_id",
+        "movie_id",
+        "rating",
+    )
+
     weighted_scores = {}
     similarity_totals = {}
 
-    for other_user_id, similarity in similarity_scores.items():
-        other_ratings = ratings_by_user[other_user_id]
+    for user_id, movie_id, rating in candidate_reviews:
+        similarity = similarity_scores[user_id]
 
-        for movie_id, rating in other_ratings.items():
-            if movie_id in excluded_movie_ids:
-                continue
+        weighted_scores[movie_id] = (
+            weighted_scores.get(movie_id, 0)
+            + similarity * rating
+        )
 
-            weighted_scores[movie_id] = (
-                weighted_scores.get(movie_id, 0)
-                + similarity * rating
-            )
-
-            similarity_totals[movie_id] = (
-                similarity_totals.get(movie_id, 0)
-                + similarity
-            )
+        similarity_totals[movie_id] = (
+            similarity_totals.get(movie_id, 0)
+            + similarity
+        )
 
     predicted_scores = {}
 
@@ -112,7 +151,9 @@ def get_recommendations_for_user(user, limit=12):
         total_similarity = similarity_totals[movie_id]
 
         if total_similarity > 0:
-            predicted_scores[movie_id] = weighted_total / total_similarity
+            predicted_scores[movie_id] = (
+                weighted_total / total_similarity
+            )
 
     if not predicted_scores:
         return _get_popular_movies(excluded_movie_ids, limit)
@@ -126,7 +167,9 @@ def get_recommendations_for_user(user, limit=12):
     # Review.movie_id is Movie's primary key, not its TMDB ID.
     movies_by_id = Movie.objects.filter(
         pk__in=ranked_movie_ids,
-    ).prefetch_related("genres").in_bulk()
+    ).prefetch_related(
+        "genres",
+    ).in_bulk()
 
     recommendations = []
 
@@ -147,8 +190,12 @@ def get_recommendations_for_user(user, limit=12):
 
 def _get_popular_movies(excluded_movie_ids, limit):
     movies = (
-        Movie.objects.exclude(pk__in=excluded_movie_ids)
-        .prefetch_related("genres")
+        Movie.objects.exclude(
+            pk__in=excluded_movie_ids,
+        )
+        .prefetch_related(
+            "genres",
+        )
         .order_by(
             "-tmdb_vote_average",
             "-popularity",

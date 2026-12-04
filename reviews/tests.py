@@ -566,3 +566,69 @@ class MovieReviewIntegrationTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIsNone(response.context["user_review"])
         self.assertContains(response, "Write a Review")
+
+
+    def test_movie_detail_paginates_reviews(self):
+        for index in range(11):
+            user = CustomUser.objects.create_user(
+                email=f"pagination{index}@example.com",
+                full_name=f"Reviewer {index}",
+                password="TestPassword123!",
+            )
+
+            Review.objects.create(
+                user=user,
+                movie=self.movie,
+                rating=5,
+                content=f"Review number {index}.",
+            )
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.context["movie_reviews"]), 10)
+        self.assertTrue(response.context["movie_reviews"].has_next())
+
+    def test_movie_detail_second_review_page(self):
+        for index in range(11):
+            user = CustomUser.objects.create_user(
+                email=f"page{index}@example.com",
+                full_name=f"Reviewer {index}",
+                password="TestPassword123!",
+            )
+
+            Review.objects.create(
+                user=user,
+                movie=self.movie,
+                rating=5,
+                content=f"Review number {index}.",
+            )
+
+        response = self.client.get(self.url, {"page": 2})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.context["movie_reviews"]), 1)
+        self.assertFalse(response.context["movie_reviews"].has_next())
+
+    def test_review_summary_and_count_include_all_pages(self):
+        for index in range(11):
+            user = CustomUser.objects.create_user(
+                email=f"summary{index}@example.com",
+                full_name=f"Reviewer {index}",
+                password="TestPassword123!",
+            )
+
+            Review.objects.create(
+                user=user,
+                movie=self.movie,
+                rating=5 if index < 10 else 3,
+                content=f"Review number {index}.",
+            )
+
+        response = self.client.get(self.url, {"page": 2})
+
+        self.assertEqual(
+            response.context["review_summary"]["average_rating"],
+            53 / 11,
+        )
+        self.assertEqual(response.context["review_count"], 11)

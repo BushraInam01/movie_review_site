@@ -2,7 +2,7 @@
 
 A Django-based movie review and watchlist platform where users can explore movies, manage their watchlists, rate and review movies, and receive personalized movie recommendations.
 
-The project integrates The Movie Database (TMDB) API for movie data and uses collaborative filtering to generate recommendations based on user ratings. It also includes a scheduled weekly top-movies email digest powered by Celery and Redis.
+The project integrates The Movie Database (TMDB) API for movie data and uses collaborative filtering to generate recommendations based on user ratings. It also includes a scheduled weekly top-rated movies email digest powered by Celery and Redis.
 
 ## Features
 
@@ -16,7 +16,7 @@ The project integrates The Movie Database (TMDB) API for movie data and uses col
 - Browse movies and movie details.
 - Movie genres and cast information.
 - TMDB API integration.
-- Management commands to import movie data.
+- Django management commands to import movie data.
 
 ### Watchlist & Watched History
 - Add movies to a personal watchlist.
@@ -26,22 +26,28 @@ The project integrates The Movie Database (TMDB) API for movie data and uses col
 
 ### Ratings & Reviews
 - Submit star ratings for movies.
-- Write reviews.
-- Edit and delete personal reviews.
-- Display movie ratings and review information.
+- Write, edit, and delete personal reviews.
+- One review per user per movie.
+- Display average movie ratings and review counts.
+- Paginated movie reviews.
 
 ### Movie Recommendations
 - Collaborative filtering implemented using Python.
 - Pearson correlation for calculating user similarity.
 - Weighted rating predictions based on similar users.
 - Popular-movie recommendations as a fallback when rating activity is insufficient.
+- Excludes movies already reviewed or present in the user's watchlist from recommendations.
 
 ### Weekly Email Digest
-- Identify top-rated movies using Django ORM aggregations.
+- Identify highest-rated movies using Django ORM aggregations.
 - Calculate average ratings and review counts.
-- Send weekly movie digest emails to active users.
+- Send digest emails to active users who have enabled the preference.
+- Allow users to manage their digest preference from account settings.
+- Provide a signed, time-limited unsubscribe link in digest emails.
+- Track individual user deliveries and prevent normal task reruns from resending successful deliveries.
+- Record failed deliveries and allow them to be retried on subsequent task runs.
 - Schedule automatic execution every Monday at 9:00 AM.
-- Celery handles background tasks, with Redis as the message broker and result backend.
+- Rankings are based on all available user reviews, not only reviews submitted during the current week.
 
 ## Technologies Used
 
@@ -57,6 +63,7 @@ The project integrates The Movie Database (TMDB) API for movie data and uses col
 - HTML and CSS
 - JavaScript
 - Git and GitHub
+- GitHub Actions
 
 ## Project Structure
 
@@ -69,6 +76,7 @@ movie_review_site/
 │   ├── forms.py
 │   ├── managers.py
 │   ├── models.py
+│   ├── tokens.py
 │   ├── tests.py
 │   ├── urls.py
 │   └── views.py
@@ -82,6 +90,11 @@ movie_review_site/
 │
 ├── core/
 ├── digests/
+│   ├── migrations/
+│   ├── models.py
+│   ├── tasks.py
+│   └── tests.py
+│
 ├── movies/
 │   ├── management/
 │   │   └── commands/
@@ -96,6 +109,9 @@ movie_review_site/
 │   └── js/
 │
 ├── templates/
+├── .github/
+│   └── workflows/
+│       └── django.yml
 ├── .env.example
 ├── .gitignore
 ├── manage.py
@@ -169,9 +185,13 @@ CELERY_RESULT_BACKEND=redis://127.0.0.1:6379/1
 
 DJANGO_EMAIL_BACKEND=django.core.mail.backends.console.EmailBackend
 DEFAULT_FROM_EMAIL=noreply@moviereview.local
+
+SITE_URL=http://127.0.0.1:8000
 ```
 
-The `.env` file contains local secrets and must never be committed to Git.
+The `.env` file contains local configuration and secrets. It must never be committed to Git.
+
+For local development, use `DJANGO_DEBUG=True`. The example environment file may use safer defaults, so review the value when configuring your local environment.
 
 ### 6. Configure TMDB API
 
@@ -221,6 +241,27 @@ Django admin:
 
 http://127.0.0.1:8000/admin/
 
+## Static Files
+
+Custom CSS and JavaScript files are stored in the project's `static/` directory.
+
+The Django settings configure this directory through `STATICFILES_DIRS`.
+
+To verify that Django can discover the custom assets:
+
+```bash
+python manage.py findstatic css/style.css
+python manage.py findstatic js/theme.js
+```
+
+To collect static files:
+
+```bash
+python manage.py collectstatic --noinput
+```
+
+Collected files are stored in the configured `STATIC_ROOT` directory. In production, configure your web server or static-file hosting to serve these collected files.
+
 ## Celery and Weekly Email Digest
 
 The weekly digest uses Celery with Redis. Keep Redis, the Celery worker, and Celery Beat running for scheduled execution.
@@ -247,7 +288,7 @@ Open another terminal and run:
 celery -A config beat --loglevel=info
 ```
 
-The configured schedule runs the weekly top-movies digest every Monday at 9:00 AM in the `Asia/Karachi` timezone.
+The configured schedule runs the weekly top-rated movies digest every Monday at 9:00 AM in the `Asia/Karachi` timezone.
 
 ### Email Configuration
 
@@ -270,6 +311,17 @@ DEFAULT_FROM_EMAIL=your-email-address
 
 Use SMTP credentials from your email provider. Never commit real credentials to the repository.
 
+### Digest Preferences and Unsubscribe
+
+- Users can manage their weekly digest preference from the account's Digest Preferences page.
+- Only active users who have enabled the preference are included in digest delivery.
+- Digest emails contain a signed, time-limited unsubscribe link.
+- Unsubscribe requests require confirmation through the email link.
+- Delivery records track each user's digest status and attempts.
+- Failed deliveries can be retried when the scheduled task runs again.
+
+`SITE_URL` must contain the site's base URL so unsubscribe links point to the correct application address. Update it when configuring a deployed environment.
+
 ## Running Tests
 
 Run the complete test suite:
@@ -290,6 +342,30 @@ Check for missing migrations:
 python manage.py makemigrations --check --dry-run
 ```
 
+Verify custom static assets:
+
+```bash
+python manage.py findstatic css/style.css
+python manage.py findstatic js/theme.js
+```
+
+## Continuous Integration
+
+The project includes a GitHub Actions workflow at:
+
+`.github/workflows/django.yml`
+
+The workflow runs on pushes and pull requests targeting the `main` branch.
+
+It performs the following checks:
+
+- Installs project dependencies.
+- Runs Django system checks.
+- Checks for missing migrations.
+- Verifies custom CSS and JavaScript discovery.
+- Collects static files.
+- Runs the automated test suite.
+
 ## Security and Deployment Notes
 
 - Keep `DEBUG=False` in production.
@@ -299,6 +375,7 @@ python manage.py makemigrations --check --dry-run
 - Use secure session and CSRF cookies.
 - Configure HSTS only when the production domain is permanently HTTPS-enabled.
 - Configure a production database and email service before deployment.
+- Set `SITE_URL` to the deployed application's base URL.
 - Keep API tokens and SMTP credentials outside version control.
 
 The default project configuration is intended for local development. Production deployment requires appropriate infrastructure and environment configuration.
@@ -308,9 +385,10 @@ The default project configuration is intended for local development. Production 
 This project demonstrates practical use of:
 
 - Django custom user models and authentication.
-- Django ORM relationships, including many-to-many relationships.
+- Django ORM relationships, including many-to-many relationships and through models.
 - Database aggregation using `Avg` and `Count`.
 - Django class-based views and forms.
+- django-crispy-forms.
 - External API integration.
 - Custom Django management commands.
 - Manual collaborative filtering and Pearson correlation.

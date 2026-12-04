@@ -65,6 +65,10 @@ ALLOWED_HOSTS = [
     if host.strip()
 ]
 
+SITE_URL = os.getenv(
+    "SITE_URL",
+    "http://127.0.0.1:8000",
+).rstrip("/")
 
 INSTALLED_APPS = [
     # Django apps
@@ -213,6 +217,9 @@ DEFAULT_FROM_EMAIL = os.getenv(
 # Static and media files
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
+STATICFILES_DIRS = [
+    BASE_DIR / "static",
+]
 
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"

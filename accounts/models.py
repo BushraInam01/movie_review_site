@@ -25,6 +25,11 @@ class CustomUser(AbstractBaseUser, PermissionsMixin):
         default=False,
     )
 
+    receive_weekly_digest = models.BooleanField(
+        default=True,
+        help_text="Receive the weekly top movies email digest.",
+    )
+
     date_joined = models.DateTimeField(
         default=timezone.now,
     )

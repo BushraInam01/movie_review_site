@@ -1,7 +1,11 @@
+from unittest.mock import patch
+
 from django.core import mail
+from django.core.mail import EmailMultiAlternatives
 from django.test import TestCase, override_settings
 
 from accounts.models import CustomUser
+from digests.models import DigestDelivery
 from digests.services import get_weekly_top_movies
 from digests.tasks import send_weekly_top_movies_digest
 from movies.models import Movie
@@ -34,6 +38,13 @@ class WeeklyDigestTests(TestCase):
         )
         self.inactive_user.is_active = False
         self.inactive_user.save(update_fields=["is_active"])
+
+        self.opted_out_user = CustomUser.objects.create_user(
+            email="optedout@example.com",
+            full_name="Opted Out User",
+            password="TestPassword123!",
+            receive_weekly_digest=False,
+        )
 
         self.movie1 = Movie.objects.create(
             tmdb_id=900001,
@@ -76,13 +87,12 @@ class WeeklyDigestTests(TestCase):
         self.create_review(self.user1, self.movie1, 5)
 
         movies = get_weekly_top_movies()
-
         movie_ids = [movie.pk for movie in movies]
 
         self.assertIn(self.movie1.pk, movie_ids)
         self.assertNotIn(self.unreviewed_movie.pk, movie_ids)
 
-    def test_digest_is_sent_to_active_users(self):
+    def test_digest_is_sent_only_to_active_opted_in_users(self):
         self.create_review(self.user1, self.movie1, 5)
 
         result = send_weekly_top_movies_digest()
@@ -104,12 +114,10 @@ class WeeklyDigestTests(TestCase):
             },
         )
 
-        self.assertNotIn(
-            "inactive@example.com",
-            recipients,
-        )
+        self.assertNotIn("inactive@example.com", recipients)
+        self.assertNotIn("optedout@example.com", recipients)
 
-    def test_digest_email_contains_movie_information(self):
+    def test_digest_email_contains_movie_information_and_unsubscribe_link(self):
         self.create_review(self.user1, self.movie1, 5)
 
         send_weekly_top_movies_digest()
@@ -118,16 +126,143 @@ class WeeklyDigestTests(TestCase):
 
         self.assertEqual(
             email.subject,
-            "Your Weekly Top Movies",
+            "Your Weekly Top-Rated Movies Digest",
         )
         self.assertIn("Top Rated Movie", email.body)
         self.assertIn("5.0/5", email.body)
+        self.assertIn("highest-rated movies", email.body)
+        self.assertIn(
+            "/accounts/digest/unsubscribe/",
+            email.body,
+        )
         self.assertEqual(len(email.alternatives), 1)
 
         html_content = email.alternatives[0][0]
 
         self.assertIn("Top Rated Movie", html_content)
         self.assertIn("Average rating", html_content)
+        self.assertIn(
+            "/accounts/digest/unsubscribe/",
+            html_content,
+        )
+        self.assertIn("unsubscribe here", html_content)
+
+    def test_successful_delivery_is_not_resent_on_rerun(self):
+        self.create_review(self.user1, self.movie1, 5)
+
+        first_result = send_weekly_top_movies_digest()
+
+        self.assertEqual(first_result["sent"], 2)
+        self.assertEqual(len(mail.outbox), 2)
+
+        mail.outbox.clear()
+
+        second_result = send_weekly_top_movies_digest()
+
+        self.assertEqual(second_result["sent"], 0)
+        self.assertEqual(second_result["skipped"], 2)
+        self.assertEqual(len(mail.outbox), 0)
+
+        self.assertEqual(
+            DigestDelivery.objects.filter(
+                status=DigestDelivery.Status.SENT,
+            ).count(),
+            2,
+        )
+
+    def test_failure_does_not_stop_other_users_and_failed_delivery_retries(self):
+        self.create_review(self.user1, self.movie1, 5)
+
+        original_send = EmailMultiAlternatives.send
+
+        def send_with_one_failure(email, fail_silently=False):
+            if email.to == ["user1@example.com"]:
+                raise RuntimeError("Simulated SMTP failure")
+
+            return original_send(
+                email,
+                fail_silently=fail_silently,
+            )
+
+        with patch(
+            "digests.tasks.EmailMultiAlternatives.send",
+            autospec=True,
+            side_effect=send_with_one_failure,
+        ):
+            first_result = send_weekly_top_movies_digest()
+
+        self.assertEqual(first_result["sent"], 1)
+        self.assertEqual(first_result["failed"], 1)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(
+            mail.outbox[0].to,
+            ["user2@example.com"],
+        )
+
+        failed_delivery = DigestDelivery.objects.get(
+            user=self.user1,
+        )
+        successful_delivery = DigestDelivery.objects.get(
+            user=self.user2,
+        )
+
+        self.assertEqual(
+            failed_delivery.status,
+            DigestDelivery.Status.FAILED,
+        )
+        self.assertIn(
+            "Simulated SMTP failure",
+            failed_delivery.last_error,
+        )
+        self.assertEqual(failed_delivery.attempt_count, 1)
+
+        self.assertEqual(
+            successful_delivery.status,
+            DigestDelivery.Status.SENT,
+        )
+
+        mail.outbox.clear()
+
+        second_result = send_weekly_top_movies_digest()
+
+        self.assertEqual(second_result["sent"], 1)
+        self.assertEqual(second_result["failed"], 0)
+        self.assertEqual(second_result["skipped"], 1)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(
+            mail.outbox[0].to,
+            ["user1@example.com"],
+        )
+
+        failed_delivery.refresh_from_db()
+
+        self.assertEqual(
+            failed_delivery.status,
+            DigestDelivery.Status.SENT,
+        )
+        self.assertEqual(failed_delivery.attempt_count, 2)
+        self.assertIsNotNone(failed_delivery.sent_at)
+
+    def test_zero_email_backend_result_is_counted_as_failure(self):
+        self.create_review(self.user1, self.movie1, 5)
+
+        with patch(
+            "digests.tasks.EmailMultiAlternatives.send",
+            autospec=True,
+            return_value=0,
+        ):
+            result = send_weekly_top_movies_digest()
+
+        self.assertEqual(result["sent"], 0)
+        self.assertEqual(result["failed"], 2)
+        self.assertEqual(len(mail.outbox), 0)
+
+        self.assertEqual(
+            DigestDelivery.objects.filter(
+                status=DigestDelivery.Status.FAILED,
+            ).count(),
+            2,
+        )
 
     def test_no_reviews_means_no_digest_emails(self):
         result = send_weekly_top_movies_digest()

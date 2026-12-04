@@ -1,3 +1,4 @@
+from django.core.paginator import Paginator
 from django.db.models import Avg
 from django.views.generic import DetailView, ListView
 
@@ -51,6 +52,8 @@ class MovieDetailView(DetailView):
     context_object_name = "movie"
     slug_field = "tmdb_id"
     slug_url_kwarg = "tmdb_id"
+
+    REVIEWS_PER_PAGE = 10
 
     IMPORTANT_CREW_JOBS = [
         "Director",
@@ -108,24 +111,32 @@ class MovieDetailView(DetailView):
                 movie=self.object,
             ).first()
 
-        # Review information
-        movie_reviews = self.object.reviews.select_related(
+        # Review summary uses all reviews, independently of pagination.
+        all_movie_reviews = self.object.reviews.select_related(
             "user"
-        ).all()
+        ).order_by("-created_at", "-pk")
 
-        context["movie_reviews"] = movie_reviews
-
-        context["review_summary"] = movie_reviews.aggregate(
+        context["review_summary"] = all_movie_reviews.aggregate(
             average_rating=Avg("rating"),
         )
 
-        context["review_count"] = movie_reviews.count()
+        context["review_count"] = all_movie_reviews.count()
 
         context["user_review"] = None
 
         if self.request.user.is_authenticated:
-            context["user_review"] = movie_reviews.filter(
+            context["user_review"] = all_movie_reviews.filter(
                 user=self.request.user
             ).first()
+
+        # Only the reviews displayed on the current page are fetched.
+        paginator = Paginator(
+            all_movie_reviews,
+            self.REVIEWS_PER_PAGE,
+        )
+
+        context["movie_reviews"] = paginator.get_page(
+            self.request.GET.get("page")
+        )
 
         return context

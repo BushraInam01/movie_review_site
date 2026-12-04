@@ -26,15 +26,13 @@ class CustomUserAdminChangeForm(UserChangeForm):
         model = User
         fields = "__all__"
 
+
 class CustomUserCreationForm(UserCreationForm):
     """Registration form for the custom user model."""
 
     class Meta:
         model = User
-        fields = (
-            "full_name",
-            "email",
-        )
+        fields = ("full_name", "email")
 
     def clean_email(self):
         email = self.cleaned_data["email"].strip().lower()
@@ -63,3 +61,20 @@ class CustomAuthenticationForm(AuthenticationForm):
 
     def clean_username(self):
         return self.cleaned_data["username"].strip().lower()
+
+
+class DigestPreferenceForm(forms.ModelForm):
+    """Allow users to manage weekly digest email preferences."""
+
+    receive_weekly_digest = forms.BooleanField(
+        required=False,
+        label="Receive weekly top movies email digest",
+        help_text=(
+            "Get an email with top movie recommendations. "
+            "You can change this preference anytime."
+        ),
+    )
+
+    class Meta:
+        model = User
+        fields = ("receive_weekly_digest",)

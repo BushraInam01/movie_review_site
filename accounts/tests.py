@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 from django.contrib.auth import get_user_model
 from django.core import mail
 from django.test import (
@@ -13,6 +15,7 @@ from .forms import (
     CustomUserAdminCreationForm,
     CustomUserAdminChangeForm,
 )
+from .tokens import make_digest_unsubscribe_token
 
 
 User = get_user_model()
@@ -510,3 +513,176 @@ class CustomUserAdminTests(TestCase):
         self.assertIn("email", form.fields)
         self.assertIn("full_name", form.fields)
         self.assertNotIn("username", form.fields)
+
+
+class DigestPreferencesViewTests(TestCase):
+    """Tests for user weekly digest preferences."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email="viewer@example.com",
+            password="MovieFan!9284xyz",
+            full_name="Movie Viewer",
+        )
+
+        self.other_user = User.objects.create_user(
+            email="other@example.com",
+            password="OtherMovie!9284xyz",
+            full_name="Other Viewer",
+        )
+
+        self.url = reverse("accounts:digest_preferences")
+
+    def test_digest_preference_is_enabled_by_default(self):
+        self.assertTrue(self.user.receive_weekly_digest)
+
+    def test_login_is_required(self):
+        response = self.client.get(self.url)
+
+        self.assertRedirects(
+            response,
+            f"{reverse('accounts:login')}?next={self.url}",
+        )
+
+    def test_authenticated_user_can_view_preferences(self):
+        self.client.force_login(self.user)
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(
+            response,
+            "accounts/digest_preferences.html",
+        )
+
+    def test_user_can_disable_weekly_digest(self):
+        self.client.force_login(self.user)
+
+        response = self.client.post(self.url, {})
+
+        self.assertRedirects(response, self.url)
+
+        self.user.refresh_from_db()
+
+        self.assertFalse(self.user.receive_weekly_digest)
+
+    def test_user_can_enable_weekly_digest(self):
+        self.user.receive_weekly_digest = False
+        self.user.save(update_fields=["receive_weekly_digest"])
+
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            self.url,
+            {"receive_weekly_digest": "on"},
+        )
+
+        self.assertRedirects(response, self.url)
+
+        self.user.refresh_from_db()
+
+        self.assertTrue(self.user.receive_weekly_digest)
+
+    def test_user_can_only_update_own_preferences(self):
+        self.client.force_login(self.user)
+
+        self.client.post(self.url, {})
+
+        self.user.refresh_from_db()
+        self.other_user.refresh_from_db()
+
+        self.assertFalse(self.user.receive_weekly_digest)
+        self.assertTrue(self.other_user.receive_weekly_digest)
+
+
+class DigestUnsubscribeViewTests(TestCase):
+    """Tests for signed weekly digest unsubscribe links."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email="unsubscribe@example.com",
+            password="MovieFan!9284xyz",
+            full_name="Unsubscribe User",
+        )
+
+        self.token = make_digest_unsubscribe_token(self.user)
+
+        self.url = reverse(
+            "accounts:digest_unsubscribe",
+            kwargs={"token": self.token},
+        )
+
+    def test_valid_link_displays_confirmation_page(self):
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(
+            response,
+            "accounts/digest_unsubscribe_confirm.html",
+        )
+        self.assertContains(response, "Confirm Unsubscribe")
+
+    def test_get_request_does_not_unsubscribe_user(self):
+        self.client.get(self.url)
+
+        self.user.refresh_from_db()
+
+        self.assertTrue(self.user.receive_weekly_digest)
+
+    def test_post_request_unsubscribes_user(self):
+        response = self.client.post(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(
+            response,
+            "accounts/digest_unsubscribe_complete.html",
+        )
+
+        self.user.refresh_from_db()
+
+        self.assertFalse(self.user.receive_weekly_digest)
+
+    def test_invalid_token_does_not_unsubscribe_user(self):
+        invalid_url = reverse(
+            "accounts:digest_unsubscribe",
+            kwargs={"token": "invalid-token"},
+        )
+
+        response = self.client.get(invalid_url)
+
+        self.assertEqual(response.status_code, 400)
+        self.assertTemplateUsed(
+            response,
+            "accounts/digest_unsubscribe_invalid.html",
+        )
+
+        self.user.refresh_from_db()
+
+        self.assertTrue(self.user.receive_weekly_digest)
+
+    def test_invalid_token_post_does_not_change_preference(self):
+        invalid_url = reverse(
+            "accounts:digest_unsubscribe",
+            kwargs={"token": "invalid-token"},
+        )
+
+        response = self.client.post(invalid_url)
+
+        self.assertEqual(response.status_code, 400)
+
+        self.user.refresh_from_db()
+
+        self.assertTrue(self.user.receive_weekly_digest)
+
+    def test_expired_token_does_not_unsubscribe_user(self):
+        with patch(
+            "accounts.views.get_user_from_digest_unsubscribe_token",
+            return_value=None,
+        ):
+            response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 400)
+
+        self.user.refresh_from_db()
+
+        self.assertTrue(self.user.receive_weekly_digest)

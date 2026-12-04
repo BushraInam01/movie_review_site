@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+
+{% block title %}Invalid Unsubscribe Link | Movie Review{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-md-8 col-lg-6">
+            <div class="card shadow-sm">
+                <div class="card-body p-4 text-center">
+                    <h2 class="mb-3">Invalid or Expired Link</h2>
+
+                    <p class="text-muted">
+                        This unsubscribe link is invalid or has expired.
+                        You can manage your email preferences after
+                        logging into your account.
+                    </p>
+
+                    <a
+                        href="{% url 'accounts:login' %}"
+                        class="btn btn-primary mt-3"
+                    >
+                        Login to Manage Preferences
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

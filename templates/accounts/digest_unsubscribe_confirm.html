@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+
+{% block title %}Unsubscribe | Movie Review{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-md-8 col-lg-6">
+            <div class="card shadow-sm">
+                <div class="card-body p-4 text-center">
+                    <h2 class="mb-3">Unsubscribe from Weekly Digest</h2>
+
+                    <p class="text-muted">
+                        Are you sure you want to stop receiving
+                        weekly top movies emails?
+                    </p>
+
+                    <form method="post">
+                        {% csrf_token %}
+
+                        <button type="submit" class="btn btn-danger">
+                            Confirm Unsubscribe
+                        </button>
+                    </form>
+
+                    <a
+                        href="{% url 'accounts:login' %}"
+                        class="btn btn-outline-secondary mt-3"
+                    >
+                        Cancel
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

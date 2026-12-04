@@ -2,13 +2,15 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Your Weekly Top Movies</title>
+    <title>Your Weekly Top-Rated Movies</title>
 </head>
 <body style="font-family: Arial, sans-serif; color: #212529; line-height: 1.6;">
 
     <h2>Hello {{ user.full_name }},</h2>
 
-    <p>Here are this week's top movies, ranked by user reviews.</p>
+    <p>
+        Here are the highest-rated movies based on all user reviews.
+    </p>
 
     {% for movie in movies %}
         <div style="padding: 14px; margin-bottom: 12px; border: 1px solid #ddd; border-radius: 8px;">
@@ -35,7 +37,17 @@
         </div>
     {% endfor %}
 
-    <p>Visit our Movie Review site to explore these movies and share your reviews.</p>
+    <p>
+        Visit our Movie Review site to explore these movies
+        and share your reviews.
+    </p>
+
+    <hr>
+
+    <p style="font-size: 13px; color: #666;">
+        If you no longer want to receive weekly digest emails,
+        <a href="{{ unsubscribe_url }}">unsubscribe here</a>.
+    </p>
 
     <p>Regards,<br>Movie Review Team</p>
 

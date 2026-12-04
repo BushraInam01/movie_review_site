@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+
+{% block title %}Unsubscribed | Movie Review{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-md-8 col-lg-6">
+            <div class="card shadow-sm">
+                <div class="card-body p-4 text-center">
+                    <h2 class="mb-3">Successfully Unsubscribed</h2>
+
+                    <p class="text-muted">
+                        You will no longer receive weekly top movies
+                        email digests.
+                    </p>
+
+                    <a
+                        href="{% url 'accounts:login' %}"
+                        class="btn btn-primary mt-3"
+                    >
+                        Return to Login
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

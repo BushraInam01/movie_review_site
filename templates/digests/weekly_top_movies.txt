@@ -1,6 +1,6 @@
 Hello {{ user.full_name }},
 
-Here are this week's top movies, ranked by user reviews.
+Here are the highest-rated movies based on all user reviews.
 
 {% for movie in movies %}
 {{ forloop.counter }}. {{ movie.title }}
@@ -10,6 +10,9 @@ Here are this week's top movies, ranked by user reviews.
 
 {% endfor %}
 Visit our Movie Review site to explore these movies and share your reviews.
+
+To stop receiving weekly digest emails, unsubscribe here:
+{{ unsubscribe_url }}
 
 Regards,
 Movie Review Team
