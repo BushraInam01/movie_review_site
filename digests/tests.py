@@ -23,6 +23,7 @@ from digests.tasks import (
     abandon_expired_deliveries,
     abandon_exhausted_deliveries,
     claim_delivery,
+    get_period_start,
     send_user_weekly_digest,
     send_weekly_top_movies_digest,
 )
@@ -98,7 +99,7 @@ class WeeklyDigestTests(TestCase):
     ):
         return DigestDelivery.objects.create(
             user=user or self.user1,
-            period_start=period_start or date(2026, 11, 30),
+            period_start=period_start or get_period_start(),
             status=status,
             attempt_count=attempt_count,
             processing_started_at=processing_started_at,
@@ -171,7 +172,7 @@ class WeeklyDigestTests(TestCase):
     def test_individual_digest_is_sent_successfully(self):
         self.create_review(self.user1, self.movie1, 5)
 
-        period_start = date(2026, 11, 30)
+        period_start = get_period_start()
 
         result = send_user_weekly_digest.run(
             self.user1.pk,
@@ -204,7 +205,7 @@ class WeeklyDigestTests(TestCase):
 
         send_user_weekly_digest.run(
             self.user1.pk,
-            date(2026, 11, 30).isoformat(),
+            get_period_start().isoformat(),
         )
 
         email = mail.outbox[0]
@@ -235,7 +236,7 @@ class WeeklyDigestTests(TestCase):
     def test_successful_delivery_is_not_resent(self):
         self.create_review(self.user1, self.movie1, 5)
 
-        period_start = date(2026, 11, 30)
+        period_start = get_period_start()
 
         first_result = send_user_weekly_digest.run(
             self.user1.pk,
@@ -284,7 +285,7 @@ class WeeklyDigestTests(TestCase):
             with self.assertRaises(Retry):
                 send_user_weekly_digest.run(
                     self.user1.pk,
-                    date(2026, 11, 30).isoformat(),
+                    get_period_start().isoformat(),
                 )
 
         mocked_retry.assert_called_once()
@@ -315,7 +316,7 @@ class WeeklyDigestTests(TestCase):
     def test_failed_delivery_can_succeed_on_next_attempt(self):
         self.create_review(self.user1, self.movie1, 5)
 
-        period_start = date(2026, 11, 30)
+        period_start = get_period_start()
 
         with (
             patch(
@@ -456,7 +457,7 @@ class WeeklyDigestTests(TestCase):
             with self.assertRaises(Retry):
                 send_user_weekly_digest.run(
                     self.user1.pk,
-                    date(2026, 11, 30).isoformat(),
+                    get_period_start().isoformat(),
                 )
 
         mocked_retry.assert_called_once()
@@ -520,7 +521,7 @@ class WeeklyDigestTests(TestCase):
         )
 
     def test_expired_deliveries_are_abandoned(self):
-        old_period = date(2026, 11, 23)
+        old_period = get_period_start() - timedelta(days=7)
 
         self.create_delivery(
             period_start=old_period,
@@ -554,7 +555,8 @@ class WeeklyDigestTests(TestCase):
     def test_parent_task_abandons_old_deliveries(self):
         self.create_review(self.user1, self.movie1, 5)
 
-        old_period = date(2026, 11, 23)
+        current_period = get_period_start()
+        old_period = current_period - timedelta(days=7)
 
         old_delivery = self.create_delivery(
             period_start=old_period,
@@ -565,7 +567,7 @@ class WeeklyDigestTests(TestCase):
         with (
             patch(
                 "digests.tasks.timezone.localdate",
-                return_value=date(2026, 11, 30),
+                return_value=current_period,
             ),
             patch(
                 "digests.tasks.send_user_weekly_digest.delay",
@@ -584,7 +586,7 @@ class WeeklyDigestTests(TestCase):
     def test_expired_delivery_is_not_sent(self):
         self.create_review(self.user1, self.movie1, 5)
 
-        period_start = date(2026, 11, 23)
+        period_start = get_period_start() - timedelta(days=7)
 
         delivery = self.create_delivery(
             period_start=period_start,
@@ -631,7 +633,7 @@ class WeeklyDigestTests(TestCase):
 
         result = send_user_weekly_digest.run(
             self.opted_out_user.pk,
-            date(2026, 11, 30).isoformat(),
+            get_period_start().isoformat(),
         )
 
         self.assertEqual(
@@ -664,7 +666,7 @@ class ConcurrentDigestClaimTests(TransactionTestCase):
 
         self.delivery = DigestDelivery.objects.create(
             user=self.user,
-            period_start=date(2026, 11, 30),
+            period_start=get_period_start(),
         )
 
     def claim_in_worker(self, barrier):
