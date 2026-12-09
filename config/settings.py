@@ -1,6 +1,8 @@
+
 import os
 from pathlib import Path
 
+import dj_database_url
 from dotenv import load_dotenv
 from celery.schedules import crontab
 
@@ -70,6 +72,7 @@ SITE_URL = os.getenv(
     "http://127.0.0.1:8000",
 ).rstrip("/")
 
+
 INSTALLED_APPS = [
     # Django apps
     "django.contrib.admin",
@@ -92,6 +95,7 @@ INSTALLED_APPS = [
     "digests.apps.DigestsConfig",
     "core.apps.CoreConfig",
 ]
+
 
 # Custom User Model
 AUTH_USER_MODEL = "accounts.CustomUser"
@@ -133,15 +137,25 @@ WSGI_APPLICATION = "config.wsgi.application"
 
 
 # Database
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": BASE_DIR / "db.sqlite3",
-        "TEST": {
-            "NAME": str(BASE_DIR / "test_db.sqlite3"),
-        },
+DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
+
+if DATABASE_URL:
+    DATABASES = {
+        "default": dj_database_url.parse(
+            DATABASE_URL,
+            conn_max_age=600,
+        )
     }
-}
+else:
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": BASE_DIR / "db.sqlite3",
+            "TEST": {
+                "NAME": str(BASE_DIR / "test_db.sqlite3"),
+            },
+        }
+    }
 
 
 # Password validation

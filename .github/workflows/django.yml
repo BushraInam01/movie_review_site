@@ -1,3 +1,4 @@
+
 name: Django CI
 
 on:
@@ -13,8 +14,13 @@ permissions:
 
 jobs:
   test:
-    name: Django Checks and Tests
+    name: Django Checks and Tests (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.13", "3.14"]
 
     env:
       DJANGO_SECRET_KEY: "ci-test-secret-key-not-for-production"
@@ -33,7 +39,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.14"
+          python-version: ${{ matrix.python-version }}
           cache: pip
 
       - name: Install dependencies

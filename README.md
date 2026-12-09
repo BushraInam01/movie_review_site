@@ -54,6 +54,7 @@ The project integrates The Movie Database (TMDB) API for movie data and uses col
 - Python
 - Django
 - SQLite
+- PostgreSQL
 - Django Templates
 - Bootstrap 5
 - django-crispy-forms
@@ -178,6 +179,8 @@ DJANGO_SECRET_KEY=your-secure-secret-key
 DJANGO_DEBUG=True
 DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1
 
+DATABASE_URL=
+
 TMDB_API_READ_ACCESS_TOKEN=your-tmdb-read-access-token
 
 CELERY_BROKER_URL=redis://127.0.0.1:6379/0
@@ -192,6 +195,8 @@ SITE_URL=http://127.0.0.1:8000
 The `.env` file contains local configuration and secrets. It must never be committed to Git.
 
 For local development, use `DJANGO_DEBUG=True`. The example environment file may use safer defaults, so review the value when configuring your local environment.
+
+Leave `DATABASE_URL` empty for local development. The project will automatically use its default SQLite database.
 
 ### 6. Configure TMDB API
 
@@ -240,6 +245,38 @@ http://127.0.0.1:8000/
 Django admin:
 
 http://127.0.0.1:8000/admin/
+
+## Production Database Configuration
+
+The project supports PostgreSQL for production deployments while keeping SQLite as the default database for local development.
+
+The database is selected through the `DATABASE_URL` environment variable.
+
+### PostgreSQL Configuration
+
+1. Create a PostgreSQL database using your hosting provider.
+2. Obtain the PostgreSQL connection URL from your provider.
+3. Set the `DATABASE_URL` environment variable in the production environment:
+
+```env
+DATABASE_URL=postgresql://db_user:db_password@db_host:5432/movie_review
+```
+
+Replace the example username, password, host, port, and database name with the actual values provided by your database provider.
+
+The project uses `dj-database-url` to parse the database URL and `psycopg` as the PostgreSQL database driver. Both dependencies are installed through `requirements.txt`.
+
+When `DATABASE_URL` is configured, Django uses PostgreSQL. When it is empty or not configured, Django uses the local SQLite database.
+
+Run database migrations after configuring the production database:
+
+```bash
+python manage.py migrate
+```
+
+The Django application, Celery worker, and Celery Beat use the same Django database settings. Configure the same `DATABASE_URL` in the environment of each production process so they share the same database.
+
+Keep production database credentials private. Never commit the production `DATABASE_URL` or database password to Git.
 
 ## Static Files
 
@@ -310,7 +347,6 @@ DEFAULT_FROM_EMAIL=your-email-address
 ```
 
 Use SMTP credentials from your email provider. Never commit real credentials to the repository.
-
 
 ### Digest Preferences and Unsubscribe
 
