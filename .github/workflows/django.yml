@@ -17,6 +17,21 @@ jobs:
     name: Django Checks and Tests (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
 
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: movie_review_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d movie_review_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
     strategy:
       fail-fast: false
       matrix:
@@ -24,13 +39,14 @@ jobs:
 
     env:
       DJANGO_SECRET_KEY: "ci-test-secret-key-not-for-production"
-      DJANGO_DEBUG: "True"
+      DJANGO_DEBUG: "False"
       DJANGO_ALLOWED_HOSTS: "localhost,127.0.0.1,testserver"
       DJANGO_SECURE_SSL_REDIRECT: "False"
       DJANGO_SESSION_COOKIE_SECURE: "False"
       DJANGO_CSRF_COOKIE_SECURE: "False"
       DJANGO_SECURE_HSTS_SECONDS: "0"
       SITE_URL: "http://127.0.0.1:8000"
+      DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/movie_review_test"
 
     steps:
       - name: Checkout repository

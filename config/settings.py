@@ -5,7 +5,7 @@ from pathlib import Path
 import dj_database_url
 from dotenv import load_dotenv
 from celery.schedules import crontab
-
+from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -15,11 +15,19 @@ load_dotenv(BASE_DIR / ".env")
 
 # Security settings
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY")
-
 if not SECRET_KEY:
     raise ValueError("DJANGO_SECRET_KEY is missing from environment.")
 
 DEBUG = os.getenv("DJANGO_DEBUG", "False").lower() == "true"
+
+# Database configuration
+DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
+
+if not DATABASE_URL and not DEBUG:
+    raise ImproperlyConfigured(
+        "DATABASE_URL must be set when DEBUG=False."
+    )
+
 
 # HTTPS and browser security
 SECURE_SSL_REDIRECT = os.getenv(
@@ -137,8 +145,6 @@ WSGI_APPLICATION = "config.wsgi.application"
 
 
 # Database
-DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
-
 if DATABASE_URL:
     DATABASES = {
         "default": dj_database_url.parse(
